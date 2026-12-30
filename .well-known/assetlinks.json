@@ -1,1 +1,9 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.fotovideo_ai.twa",
+    "sha256_cert_fingerprints": ["EE:CF:4E:62:35:C2:D7:09:9E:1A:B6:CA:FD:5D:DE:0F:59:D4:CE:E7:0B:F9:32:B6:8B:B8:26:46:64:42:4E:51"]
+  }
+}]
 
