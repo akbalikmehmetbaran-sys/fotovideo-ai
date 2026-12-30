@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FotoVideo AI</title>
 
-  <!-- Link paylaşınca şık kart çıkması için Open Graph -->
   <meta property="og:title" content="FotoVideo AI" />
   <meta property="og:description" content="Fotoğraflarını videoya dönüştür, efekt, yazı ve müzik ekle." />
   <meta property="og:image" content="https://fotovideo-ai.vercel.app/icon-512.png" />
@@ -179,7 +178,7 @@
         exportBtn: "Video İndir",
         statusIdle: "Başlamak için fotoğraf seç.",
         statusReady: (n) => `${n} fotoğraf hazır.`,
-        statusExport: "Video oluşturuluyor, lütfen bekle...",
+        statusExport: "Müzikli video oluşturuluyor, lütfen bekle...",
         statusDone: "Video hazır ve indirildi!"
       },
       en: {
@@ -198,12 +197,24 @@
         exportBtn: "Download Video",
         statusIdle: "Select photos to get started.",
         statusReady: (n) => `${n} photo(s) ready.`,
-        statusExport: "Rendering video, please wait...",
+        statusExport: "Rendering video with audio, please wait...",
         statusDone: "Video ready and downloaded!"
       }
     };
 
     let lang = navigator.language.startsWith("tr") ? "tr" : "en";
+    let images = [];
+    let selectedAudio = null;
+    let audioUrl = null;
+    let activeAudioEl = null;
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const statusText = document.getElementById("statusText");
+    const thumbs = document.getElementById("thumbs");
+    const previewBtn = document.getElementById("previewBtn");
+    const exportBtn = document.getElementById("exportBtn");
+
     const applyLang = () => {
       const t = texts[lang];
       document.getElementById("langBtn").textContent = t.lang;
@@ -219,24 +230,13 @@
       document.getElementById("musicBtn").textContent = selectedAudio ? selectedAudio.name.slice(0, 14) : t.musicBtn;
       document.getElementById("previewBtn").textContent = t.previewBtn;
       document.getElementById("exportBtn").textContent = t.exportBtn;
-      if (images.length === 0) statusText.textContent = t.statusIdle;
-      else statusText.textContent = t.statusReady(images.length);
+      statusText.textContent = images.length === 0 ? t.statusIdle : t.statusReady(images.length);
     };
 
     document.getElementById("langBtn").onclick = () => {
       lang = lang === "tr" ? "en" : "tr";
       applyLang();
     };
-
-    const canvas = document.getElementById("canvas");
-    const ctx = canvas.getContext("2d");
-    const statusText = document.getElementById("statusText");
-    const thumbs = document.getElementById("thumbs");
-    const previewBtn = document.getElementById("previewBtn");
-    const exportBtn = document.getElementById("exportBtn");
-
-    let images = [];
-    let selectedAudio = null;
 
     document.getElementById("photoInput").onchange = async (e) => {
       const files = Array.from(e.target.files);
@@ -264,6 +264,8 @@
 
     document.getElementById("musicInput").onchange = (e) => {
       selectedAudio = e.target.files[0] || null;
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = selectedAudio ? URL.createObjectURL(selectedAudio) : null;
       if (selectedAudio) {
         document.getElementById("musicBtn").textContent = selectedAudio.name.slice(0, 14);
       }
@@ -324,9 +326,15 @@
       }
     }
 
-    previewBtn.onclick = () => {
+    previewBtn.onclick = async () => {
       if (!images.length) return;
-      playSequence();
+      if (activeAudioEl) { activeAudioEl.pause(); activeAudioEl = null; }
+      if (audioUrl) {
+        activeAudioEl = new Audio(audioUrl);
+        activeAudioEl.play().catch(() => {});
+      }
+      await playSequence();
+      if (activeAudioEl) { activeAudioEl.pause(); activeAudioEl = null; }
     };
 
     exportBtn.onclick = async () => {
@@ -335,11 +343,31 @@
       previewBtn.disabled = true;
       statusText.textContent = texts[lang].statusExport;
 
-      const stream = canvas.captureStream(30);
+      const videoStream = canvas.captureStream(30);
+      let combinedStream = videoStream;
+      let audioCtx = null;
+      let audioEl = null;
+
+      if (audioUrl) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audioEl = new Audio(audioUrl);
+        audioEl.crossOrigin = "anonymous";
+        const source = audioCtx.createMediaElementSource(audioEl);
+        const dest = audioCtx.createMediaStreamDestination();
+        source.connect(dest);
+        source.connect(audioCtx.destination);
+        combinedStream = new MediaStream([
+          ...videoStream.getVideoTracks(),
+          ...dest.stream.getAudioTracks()
+        ]);
+      }
+
       const chunks = [];
-      const recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+      const recorder = new MediaRecorder(combinedStream, { mimeType: "video/webm" });
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       recorder.onstop = () => {
+        if (audioEl) audioEl.pause();
+        if (audioCtx) audioCtx.close();
         const blob = new Blob(chunks, { type: "video/webm" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
@@ -351,6 +379,7 @@
       };
 
       recorder.start();
+      if (audioEl) await audioEl.play().catch(() => {});
       await playSequence();
       recorder.stop();
     };
