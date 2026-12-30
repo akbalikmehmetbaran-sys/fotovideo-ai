@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070a14" />
+  <title>FotoVideo AI</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #131b3a 0%, #070a14 55%);
+      color: #ffffff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 20px;
+    }
+    .screen { display: none; flex-direction: column; flex: 1; padding: 16px; }
+    .screen.active { display: flex; }
+
+    /* Üst Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #6d28d9, #06b6d4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+    }
+    .brand span { color: #22d3ee; }
+    .pro-badge {
+      background: linear-gradient(135deg, #3b3012, #1e1908);
+      border: 1px solid #d4af37;
+      color: #facc15;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .icon-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      width: 38px; height: 38px;
+      border-radius: 12px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    /* Hero Kart */
+    .hero {
+      background: linear-gradient(145deg, rgba(30,41,89,0.9), rgba(11,15,32,0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 24px;
+      padding: 22px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    .hero h1 { font-size: 21px; line-height: 1.25; margin-bottom: 8px; }
+    .hero p { font-size: 13px; color: #cbd5e1; line-height: 1.4; }
+    .hero-preview {
+      width: 96px; height: 120px; border-radius: 14px;
+      background: linear-gradient(180deg, #7c3aed, #ec4899, #0f172a);
+      border: 3px solid #f8fafc;
+      transform: rotate(6deg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; flex-shrink: 0;
+      box-shadow: 0 10px 25px rgba(124,58,237,0.45);
+    }
+
+    /* Ana Butonlar */
+    .btn-primary {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(90deg, #7c3aed, #3b82f6, #06b6d4);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(59,130,246,0.4);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .btn-primary small { font-size: 11px; font-weight: 400; opacity: 0.9; }
+    .btn-outline {
+      width: 100%;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(139,92,246,0.5);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Hızlı İşlemler */
+    .section-title {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 22px 0 12px; font-size: 16px; font-weight: 700;
+    }
+    .section-title span { font-size: 12px; color: #38bdf8; font-weight: 500; }
+    .quick-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    }
+    .quick-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+      padding: 14px 6px;
+      text-align: center;
+      font-size: 11px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .quick-card .q-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+
+    /* Düzenleme Ekranı */
+    .preview-box {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .preview-box img {
+      width: 100%; height: 100%; object-fit: cover;
+      transition: filter 0.3s ease;
+    }
+    .preview-box.playing img {
+      animation: kenburns 8s ease-in-out infinite alternate;
+    }
+    @keyframes kenburns {
+      from { transform: scale(1) translate(0, 0); }
+      to { transform: scale(1.16) translate(-10px, -8px); }
+    }
+    .overlay-text {
+      position: absolute; bottom: 40px; left: 16px; right: 16px;
+      text-align: center; font-size: 20px; font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+      pointer-events: none;
+      word-break: break-word;
+    }
+    .overlay-text.pos-top { top: 44px; bottom: auto; }
+    .overlay-text.pos-center { top: 50%; bottom: auto; transform: translateY(-50%); }
+    .overlay-text.pos-bottom { bottom: 40px; top: auto; }
+
+    .duration-badge {
+      position: absolute; bottom: 10px; right: 10px;
+      background: rgba(0,0,0,0.65); padding: 4px 8px;
+      border-radius: 8px; font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .music-badge {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(0,0,0,0.65); padding: 4px 10px;
+      border-radius: 999px; font-size: 11px; color: #22d3ee;
+      display: none; max-width: 85%; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+    .play-overlay {
+      position: absolute;
+      width: 58px; height: 58px; border-radius: 50%;
+      background: rgba(0,0,0,0.55);
+      border: 2px solid rgba(255,255,255,0.7);
+      color: #fff; font-size: 22px; cursor: pointer;
+    }
+
+    /* Timeline */
+    .timeline {
+      height: 46px; border-radius: 12px; overflow: hidden;
+      display: flex; border: 1px solid rgba(255,255,255,0.15);
+      margin-bottom: 16px; position: relative;
+    }
+    .timeline div { flex: 1; background-size: cover; background-position: center; border-right: 1px solid rgba(255,255,255,0.2); }
+    .timeline-cursor {
+      position: absolute; left: 0%; top: 0; bottom: 0; width: 3px;
+      background: #22d3ee; box-shadow: 0 0 8px #22d3ee;
+      transition: left 0.1s linear;
+    }
+
+    /* Yazı Düzenleme Paneli */
+    .text-panel {
+      display: none;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 18px;
+      padding: 14px;
+      margin-top: 12px;
+      gap: 12px;
+      flex-direction: column;
+    }
+    .text-panel.open { display: flex; }
+    .text-panel input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 14px;
+    }
+    .control-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: #cbd5e1;
+    }
+    .color-dots { display: flex; gap: 8px; }
+    .color-dot {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer;
+    }
+    .color-dot.active { border-color: #22d3ee; transform: scale(1.1); }
+    .pos-btns { display: flex; gap: 6px; }
+    .pos-btn {
+      padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06); color: #fff;
+      font-size: 11px; cursor: pointer;
+    }
+    .pos-btn.active { background: #06b6d4; border-color: #06b6d4; color: #070a14; font-weight: 700; }
+
+    /* Efektler */
+    .effects-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;
+    }
+    .effect-card {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid transparent;
+      border-radius: 16px;
+      padding: 8px; text-align: center; cursor: pointer;
+    }
+    .effect-card.selected { border-color: #22d3ee; background: rgba(34,211,238,0.12); }
+    .effect-thumb {
+      width: 100%; height: 78px; border-radius: 10px;
+      object-fit: cover; margin-bottom: 6px; background: #1e293b;
+    }
+    .effect-card span { font-size: 12px; font-weight: 600; }
+
+    /* Dışa Aktar */
+    .export-center {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; gap: 14px;
+    }
+    .check-circle {
+      width: 96px; height: 96px; border-radius: 50%;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      padding: 4px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 35px rgba(34,211,238,0.45);
+    }
+    .check-circle-inner {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: #0b1021; display: flex; align-items: center; justify-content: center;
+      font-size: 40px; color: #22d3ee;
+    }
+
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- 1. ANA EKRAN -->
+    <section id="homeScreen" class="screen active">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-icon">▶</div>
+          FotoVideo <span>AI</span>
+        </div>
+        <div class="pro-badge">👑 Pro</div>
+      </div>
+
+      <div class="hero">
+        <div>
+          <h1>Fotoğrafını Videoya Dönüştür</h1>
+          <p>Yapay zekâ gücüyle fotoğraflarına hayat ver, efekt ve müzik ekle.</p>
+        </div>
+        <div class="hero-preview">▶</div>
+      </div>
+
+      <label for="photoInput" class="btn-primary">
+        <span>📷 Fotoğraf Seç</span>
+        <small>Galeriden veya kameradan</small>
+      </label>
+      <input type="file" id="photoInput" accept="image/*" />
+      <input type="file" id="musicInput" accept="audio/*" />
+
+      <div class="section-title">
+        Hızlı İşlemler <span>Tümü</span>
+      </div>
+      <div class="quick-grid">
+        <div class="quick-card" onclick="openQuick('effects')"><span class="q-icon">✨</span>Efekt Ekle</div>
+        <div class="quick-card" onclick="pickMusic()"><span class="q-icon">🎵</span>Müzik Ekle</div>
+        <div class="quick-card" onclick="openQuick('text')"><span class="q-icon">T</span>Yazı Ekle</div>
+        <div class="quick-card" onclick="openQuick('editor')"><span class="q-icon">🎛️</span>Düzenle</div>
+      </div>
+    </section>
+
+    <!-- 2. DÜZENLEME EKRANI -->
+    <section id="editorScreen" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" onclick="goScreen('homeScreen')">‹</button>
+        <strong>Düzenleme</strong>
+        <button class="icon-btn" onclick="goScreen('exportScreen')">✓</button>
+      </div>
+
+      <div class="preview-box" id="previewBox">
+        <img id="editorImg" alt="Önizleme" />
+        <div class="music-badge" id="musicBadge"></div>
+        <div class="overlay-text pos-bottom" id="overlayText"></div>
+        <button class="play-overlay" id="playBtn" onclick="togglePlay()">▶</button>
+        <div class="duration-badge" id="durationBadge">0:00 / 0:08</div>
+      </div>
+
+      <div class="timeline" id="timeline">
+        <div></div><div></div><div></div><div></div><div></div>
+        <span class="timeline-cursor" id="timelineCursor"></span>
+      </div>
+
+      <div class="quick-grid">
+        <div class="quick-card" onclick="goScreen('effectsScreen')"><span class="q-icon">✨</span>Efektler</div>
+        <div class="quick-card" onclick="pickMusic()"><span class="q-icon">🎵</span>Müzik</div>
+        <div class="quick-card" onclick="toggleTextPanel()"><span class="q-icon">T</span>Yazı</div>
+        <div class="quick-card" onclick="resetEdits()"><span class="q-icon">↺</span>Sıfırla</div>
+      </div>
+
+      <!-- Gelişmiş Yazı Düzenleme Paneli -->
+      <div class="text-panel" id="textPanel">
+        <input type="text" id="textInput" placeholder="Videoya eklenecek yazı..." oninput="updateText()" />
+        <div class="control-row">
+          <span>Renk:</span>
+          <div class="color-dots" id="colorDots">
+            <div class="color-dot active" style="background:#ffffff" onclick="setTextColor('#ffffff', this)"></div>
+            <div class="color-dot" style="background:#22d3ee" onclick="setTextColor('#22d3ee', this)"></div>
+            <div class="color-dot" style="background:#facc15" onclick="setTextColor('#facc15', this)"></div>
+            <div class="color-dot" style="background:#f472b6" onclick="setTextColor('#f472b6', this)"></div>
+            <div class="color-dot" style="background:#000000; border:1px solid #64748b;" onclick="setTextColor('#000000', this)"></div>
+          </div>
+        </div>
+        <div class="control-row">
+          <span>Boyut (<span id="sizeVal">20</span>px):</span>
+          <input type="range" id="sizeRange" min="14" max="40" value="20" oninput="setTextSize(this.value)" style="width:160px;" />
+        </div>
+        <div class="control-row">
+          <span>Konum:</span>
+          <div class="pos-btns">
+            <button class="pos-btn" onclick="setTextPos('top', this)">Üst</button>
+            <button class="pos-btn" onclick="setTextPos('center', this)">Orta</button>
+            <button class="pos-btn active" onclick="setTextPos('bottom', this)">Alt</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. EFEKTLER EKRANI -->
+    <section id="effectsScreen" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" onclick="goScreen('editorScreen')">‹</button>
+        <strong>Efektler</strong>
+        <div style="width:38px"></div>
+      </div>
+
+      <div class="effects-grid" id="effectsGrid"></div>
+      <button class="btn-primary" onclick="applyEffectAndBack()">Uygula</button>
+    </section>
+
+    <!-- 4. DIŞA AKTAR EKRANI -->
+    <section id="exportScreen" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" onclick="goScreen('editorScreen')">‹</button>
+        <strong>Dışa Aktar</strong>
+        <div style="width:38px"></div>
+      </div>
+
+      <div class="export-center">
+        <div class="check-circle"><div class="check-circle-inner">✓</div></div>
+        <h2>Video hazır!</h2>
+        <p style="color:#94a3b8;font-size:14px;">Önizleme videon başarıyla oluşturuldu.</p>
+        <button class="btn-primary" onclick="goScreen('editorScreen'); togglePlay(true);">▶ Videoyu Oynat</button>
+        <button class="btn-outline" onclick="alert('Gerçek MP4 indirme ve AI video API bağlantısı Replit aşamasında eklenecek.')">⬇ Galeriye Kaydet</button>
+        <button class="btn-outline" onclick="shareApp()">↗ Paylaş</button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const defaultImg = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4c1d95"/><stop offset="50%" stop-color="#db2777"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="600" height="800" fill="url(#g)"/><circle cx="300" cy="300" r="90" fill="#fde047" opacity="0.85"/><path d="M0 550 Q200 420 400 560 T600 500 L600 800 L0 800 Z" fill="#090d1a"/></svg>`
+    );
+
+    const effects = [
+      { name: "Orijinal", filter: "none" },
+      { name: "Sinematik", filter: "contrast(1.25) saturate(1.2) brightness(0.95)" },
+      { name: "Vintage", filter: "sepia(0.65) contrast(1.05) brightness(0.92)" },
+      { name: "Retro", filter: "contrast(1.15) hue-rotate(-18deg) saturate(1.3)" },
+      { name: "Doğa", filter: "saturate(1.45) contrast(1.08) brightness(1.05)" },
+      { name: "Neon", filter: "saturate(1.9) hue-rotate(45deg) contrast(1.2)" }
+    ];
+
+    const TOTAL_DURATION = 8; // 8 saniye
+    let currentTime = 0;
+    let timerInterval = null;
+    let currentImg = defaultImg;
+    let currentFilter = "none";
+    let selectedTempFilter = "none";
+    let isPlaying = false;
+    let audioPlayer = new Audio();
+    let musicLoaded = false;
+
+    const editorImg = document.getElementById("editorImg");
+    const previewBox = document.getElementById("previewBox");
+    const playBtn = document.getElementById("playBtn");
+    const effectsGrid = document.getElementById("effectsGrid");
+    const musicBadge = document.getElementById("musicBadge");
+    const durationBadge = document.getElementById("durationBadge");
+    const timelineCursor = document.getElementById("timelineCursor");
+    const overlayText = document.getElementById("overlayText");
+    const textPanel = document.getElementById("textPanel");
+
+    function initMedia(src) {
+      currentImg = src;
+      editorImg.src = src;
+      document.querySelectorAll("#timeline div").forEach(d => d.style.backgroundImage = `url('${src}')`);
+      renderEffects();
+    }
+
+    function renderEffects() {
+      effectsGrid.innerHTML = "";
+      effects.forEach((fx) => {
+        const card = document.createElement("div");
+        card.className = "effect-card" + (fx.filter === selectedTempFilter ? " selected" : "");
+        card.innerHTML = `<img class="effect-thumb" src="${currentImg}" style="filter:${fx.filter}"><span>${fx.name}</span>`;
+        card.onclick = () => {
+          selectedTempFilter = fx.filter;
+          renderEffects();
+        };
+        effectsGrid.appendChild(card);
+      });
+    }
+
+    function goScreen(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    function openQuick(type) {
+      goScreen(type === "effects" ? "effectsScreen" : "editorScreen");
+      if (type === "text") textPanel.classList.add("open");
+    }
+
+    function pickMusic() {
+      document.getElementById("musicInput").click();
+    }
+
+    document.getElementById("photoInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        initMedia(ev.target.result);
+        goScreen("editorScreen");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("musicInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      audioPlayer.src = url;
+      audioPlayer.loop = true;
+      musicLoaded = true;
+      musicBadge.textContent = "🎵 " + file.name;
+      musicBadge.style.display = "block";
+      goScreen("editorScreen");
+    });
+
+    function formatTime(sec) {
+      const s = Math.floor(sec);
+      return "0:" + (s < 10 ? "0" : "") + s;
+    }
+
+    function updateTimerUI() {
+      durationBadge.textContent = `${formatTime(currentTime)} / 0:0${TOTAL_DURATION}`;
+      timelineCursor.style.left = `${(currentTime / TOTAL_DURATION) * 100}%`;
+    }
+
+    function togglePlay(forcePlay) {
+      isPlaying = typeof forcePlay === "boolean" ? forcePlay : !isPlaying;
+      previewBox.classList.toggle("playing", isPlaying);
+      playBtn.textContent = isPlaying ? "❚❚" : "▶";
+
+      if (isPlaying) {
+        if (currentTime >= TOTAL_DURATION) currentTime = 0;
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          currentTime += 0.1;
+          if (currentTime >= TOTAL_DURATION) {
+            currentTime = 0;
+          }
+          updateTimerUI();
+        }, 100);
+        if (musicLoaded) audioPlayer.play().catch(() => {});
+      } else {
+        clearInterval(timerInterval);
+        if (musicLoaded) audioPlayer.pause();
+      }
+    }
+
+    function applyEffectAndBack() {
+      currentFilter = selectedTempFilter;
+      editorImg.style.filter = currentFilter;
+      goScreen("editorScreen");
+    }
+
+    function toggleTextPanel() {
+      textPanel.classList.toggle("open");
+    }
+
+    function updateText() {
+      overlayText.textContent = document.getElementById("textInput").value;
+    }
+
+    function setTextColor(color, el) {
+      overlayText.style.color = color;
+      document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function setTextSize(val) {
+      overlayText.style.fontSize = val + "px";
+      document.getElementById("sizeVal").textContent = val;
+    }
+
+    function setTextPos(pos, el) {
+      overlayText.classList.remove("pos-top", "pos-center", "pos-bottom");
+      overlayText.classList.add("pos-" + pos);
+      document.querySelectorAll(".pos-btn").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function resetEdits() {
+      currentFilter = "none";
+      selectedTempFilter = "none";
+      editorImg.style.filter = "none";
+      overlayText.textContent = "";
+      document.getElementById("textInput").value = "";
+      textPanel.classList.remove("open");
+      audioPlayer.pause();
+      audioPlayer.currentTime = 0;
+      musicLoaded = false;
+      musicBadge.style.display = "none";
+      currentTime = 0;
+      updateTimerUI();
+      togglePlay(false);
+      renderEffects();
+    }
+
+    function shareApp() {
+      if (navigator.share) {
+        navigator.share({ title: "FotoVideo AI", text: "FotoVideo AI ile videomu oluşturdum!", url: location.href });
+      } else {
+        alert("Bu tarayıcı doğrudan paylaşımı desteklemiyor.");
+      }
+    }
+
+    initMedia(defaultImg);
+    updateTimerUI();
+  </script>
+</body>
+</html>
